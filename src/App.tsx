@@ -6,7 +6,9 @@ import LifeCycleChart from './components/LifeCycleChart';
 import { jsPDF } from 'jspdf';
 import { domToCanvas } from 'modern-screenshot';
 
-const YEARS = Array.from({ length: 121 }, (_, i) => 2026 - i);
+const FIRST_YEAR = 1906;
+const LAST_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => LAST_YEAR - i);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 // 30분 단위 시각 선택지 (0, 0.5, 1, ... 23.5)
@@ -144,6 +146,16 @@ export default function App() {
         htmlEl.style.maxHeight = 'none';
       });
 
+      // 가로 스크롤 영역(대운표)은 줄바꿈으로 펼쳐 오른쪽이 잘리지 않게 함
+      const wideContainers = element.querySelectorAll('.overflow-x-auto');
+      const originalWideStyles: { el: HTMLElement; overflow: string; flexWrap: string }[] = [];
+      wideContainers.forEach(el => {
+        const htmlEl = el as HTMLElement;
+        originalWideStyles.push({ el: htmlEl, overflow: htmlEl.style.overflow, flexWrap: htmlEl.style.flexWrap });
+        htmlEl.style.overflow = 'visible';
+        htmlEl.style.flexWrap = 'wrap';
+      });
+
       // Hide non-print elements
       const noPrintElements = element.querySelectorAll('.no-print');
       const originalDisplay: { el: HTMLElement; display: string }[] = [];
@@ -173,6 +185,10 @@ export default function App() {
       originalStyles.forEach(item => {
         item.el.style.overflow = item.overflow;
         item.el.style.maxHeight = item.maxHeight;
+      });
+      originalWideStyles.forEach(item => {
+        item.el.style.overflow = item.overflow;
+        item.el.style.flexWrap = item.flexWrap;
       });
       originalDisplay.forEach(item => {
         item.el.style.display = item.display;

@@ -99,6 +99,41 @@ function buildSolar(
   return Solar.fromYmdHms(year, month, day, hh, mm, 0);
 }
 
+const SEOUL_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Seoul',
+  hourCycle: 'h23',
+  year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: 'numeric', minute: 'numeric', second: 'numeric'
+});
+
+/** 해당 순간의 한국 시차(ms). 1954~61년의 UTC+8:30과 과거 서머타임도 반영됨. */
+function seoulOffsetMs(utcMs: number): number {
+  const p: Record<string, number> = {};
+  SEOUL_FORMAT.formatToParts(new Date(utcMs)).forEach(({ type, value }) => { p[type] = Number(value); });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs;
+}
+
+/**
+ * 한국 시각의 Solar를 절기 비교용 Solar(UTC+8)로 변환함.
+ * lunar-typescript의 절기 입기 시각은 중국 표준시(UTC+8) 기준이므로, 한국 시각을 그대로
+ * 비교하면 절기가 1시간 빨리 바뀜. 연주·월주·대운수처럼 절기에 좌우되는 값에만 쓰고,
+ * 일주·시주는 출생지 시각(변환 전 Solar)으로 구해야 함.
+ */
+function toJieQiSolar(solar: Solar): Solar {
+  const localMs = Date.UTC(
+    solar.getYear(), solar.getMonth() - 1, solar.getDay(),
+    solar.getHour(), solar.getMinute(), solar.getSecond()
+  );
+  // 시차는 실제 순간으로 정해지므로, 추정한 순간으로 한 번 더 구해 시차 변경일 전후를 보정함
+  const guess = localMs - seoulOffsetMs(localMs - 9 * 3600_000);
+  const utcMs = localMs - seoulOffsetMs(guess);
+  const d = new Date(utcMs + 8 * 3600_000);
+  return Solar.fromYmdHms(
+    d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(),
+    d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()
+  );
+}
+
 /**
  * 생년월일(+시각)로 일간과 월지를 추출하고 기점 간지 후보 2개를 만듦.
  *
@@ -119,7 +154,8 @@ export function getSajuInfo(
   const eightChar = solar.getLunar().getEightChar();
 
   const dayMaster = toHangul(eightChar.getDayGan());
-  const monthBranch = toHangul(eightChar.getMonthZhi());
+  // 월지는 절기 입기 시각으로 갈리므로 절기 비교용 시각으로 구함
+  const monthBranch = toHangul(toJieQiSolar(solar).getLunar().getEightChar().getMonthZhi());
   // 시지는 실제 출생 시각을 아는 경우에만 추출 (모름이면 정오 대입값을 쓰지 않고 null)
   const timeBranch = hour !== null ? toHangul(eightChar.getTimeZhi()) : null;
 
@@ -283,7 +319,7 @@ export function decideGijeom(dayMaster: string, monthBranch: string, timeBranch:
 export interface DaeunItem {
   /** 한글 간지 (예: 경오) */
   ganzhi: string;
-  /** 시작 나이 (lunar-typescript 반환값) */
+  /** 시작 나이 (세는나이) */
   startAge: number;
   /** 시작 연도 */
   startYear: number;
@@ -304,16 +340,22 @@ export function getDaeunList(
   gender: 'male' | 'female' = 'male'
 ): DaeunItem[] {
   const solar = buildSolar(year, month, day, isLunar, isLeapMonth, hour);
-  const eightChar = solar.getLunar().getEightChar();
-  const yun = eightChar.getYun(gender === 'male' ? 1 : 0);
+  const yun = toJieQiSolar(solar).getLunar().getEightChar().getYun(gender === 'male' ? 1 : 0);
+  // 시작 연도와 나이는 변환 전 출생일 기준으로 셈 (1월 1일 0시대 출생이 전년도로 넘어가는 것 방지)
+  const firstStartYear = solar
+    .nextYear(yun.getStartYear())
+    .nextMonth(yun.getStartMonth())
+    .next(yun.getStartDay())
+    .getYear();
   const items: DaeunItem[] = [];
   for (const dy of yun.getDaYun()) {
     const gz = dy.getGanZhi();
     if (!gz) continue; // 첫 항목은 출생~첫 대운 전 기간
+    const startYear = firstStartYear + items.length * 10;
     items.push({
       ganzhi: toHangul(gz.charAt(0)) + toHangul(gz.charAt(1)),
-      startAge: dy.getStartAge(),
-      startYear: dy.getStartYear()
+      startAge: startYear - solar.getYear() + 1,
+      startYear
     });
     if (items.length >= 9) break;
   }
