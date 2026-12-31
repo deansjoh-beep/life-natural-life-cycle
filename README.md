@@ -1,20 +1,51 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 자연순환운명 - 인생의 사계절
 
-# Run and deploy your AI Studio app
+생년월일시로 60년 인생 주기의 입춘(바닥)과 입추(정점)를 추정해, 지금이 인생의 어느 계절인지 보여주는 사이트입니다. 호호당의 자연순환운명학 이론을 바탕으로 합니다.
 
-This contains everything you need to run your app locally.
+운영 사이트: https://life-natural-life-cycle.vercel.app
 
-View your app in AI Studio: https://ai.studio/apps/0533422f-5233-4032-9909-25243545c2b0
+## 주요 기능
 
-## Run Locally
+- 양력·음력(윤달 포함) 생년월일과 30분 단위 출생 시각 입력
+- 태어난 시간을 모를 때 쓰는 전통 생시추정 퀴즈
+- 조후 → 억부 순의 입춘 기점 자동 추천과 직접 선택
+- 계절 시계 차트, 전통 대운 타임라인, 절기별 연표
+- 분석 결과 PDF 저장
 
-**Prerequisites:**  Node.js
+계산은 모두 방문자의 브라우저에서 하며, 입력한 정보를 서버에 저장하지 않습니다.
 
+## 로컬 실행
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Node.js가 필요합니다. API 키나 환경 변수는 필요 없습니다.
+
+```
+npm install
+npm run dev
+```
+
+http://localhost:3000 에서 열립니다.
+
+| 명령 | 설명 |
+|---|---|
+| `npm run dev` | 개발 서버 실행 |
+| `npm run lint` | 타입 검사 |
+| `npm run build` | `dist/`에 배포용 빌드 생성 |
+| `npm run preview` | 빌드 결과 미리보기 |
+
+## 배포
+
+`main` 브랜치에 푸시하면 Vercel이 운영 사이트에 자동으로 배포합니다.
+
+## 코드 구조
+
+| 파일 | 역할 |
+|---|---|
+| `src/lib/saju.ts` | 간지·대운 계산과 기점 판정. 판정 원칙은 파일 상단 주석에 정리 |
+| `src/App.tsx` | 입력·결과·가이드 화면과 PDF 저장 |
+| `src/components/LifeCycleChart.tsx` | 계절 시계 차트 |
+| `src/index.css` | 글꼴, 색상, 인쇄용 스타일 |
+| `public/` | 파비콘과 공유 미리보기 이미지 |
+
+## 계산할 때 주의할 점
+
+`lunar-typescript`의 절기 시각은 중국 표준시(UTC+8) 기준입니다. 월지와 대운은 한국 시각을 UTC+8로 변환해 구하고, 일간과 시지는 입력한 시각을 그대로 씁니다.
